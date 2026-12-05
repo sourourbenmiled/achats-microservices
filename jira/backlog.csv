@@ -1,0 +1,37 @@
+Summary,Issue Type,Priority,Epic Name,Epic Link,Story Points,Labels,Description
+Fondations & Infrastructure,Epic,High,Fondations,,,infra,Config Server / Eureka / Gateway / Maven
+Microservices métier,Epic,High,Metier,,,backend,Découpage du monolithe achat
+Communication & Load balancing,Epic,High,Communication,,,backend,Feign + Spring Cloud LoadBalancer
+Résilience & Surveillance,Epic,High,Resilience,,,resilience,Resilience4j + Micrometer + Prometheus + Grafana
+CQRS & Axon,Epic,High,CQRS,,,cqrs,Event sourcing avec Axon Server
+Excellence & Qualité,Epic,Medium,Excellence,,,quality,Frontend / Sonar / CI / Git-JIRA
+Initialiser le dépôt Git et les branches main/develop,Task,High,,Fondations,1,git,scripts/git-init.sh + hook commit-msg
+Créer le projet JIRA (Scrum) et importer le backlog,Task,High,,Fondations,1,jira,Board + sprints + workflow
+Installer l'environnement (JDK17 Maven Docker IDE),Task,High,,Fondations,1,infra,Voir docs/INSTALLATION.md
+Créer le POM parent multi-module,Story,High,,Fondations,2,maven,Boot 2.7.18 + Cloud 2021.0.9 + Axon BOM
+Mettre en place le Config Server,Story,High,,Fondations,3,config,Profil native + fichiers par service
+Mettre en place Eureka Server,Story,High,,Fondations,2,discovery,Enregistrement dynamique
+Mettre en place l'API Gateway (routes + sécurité + Swagger agrégé),Story,High,,Fondations,5,gateway,HTTP Basic rôles USER/ADMIN
+Développer stock-service (CRUD + scheduler + chaos),Story,High,,Metier,3,stock,
+Développer supplier-service,Story,Medium,,Metier,3,supplier,
+Développer product-service,Story,High,,Metier,3,product,
+Développer invoice-service (calcul remises + recouvrement),Story,High,,Metier,5,invoice,
+Une base MySQL indépendante par microservice,Story,High,,Metier,2,database,init.sql + createDatabaseIfNotExist
+Appels synchrones avec OpenFeign entre services,Story,High,,Communication,3,feign,product→stock invoice→product/supplier/payment
+Tester l'équilibrage de charge avec 2 instances de stock-service,Story,Medium,,Communication,2,loadbalancer,Spring Cloud LoadBalancer
+Configurer Retry (3 x 500ms) dans product-service.yml,Story,High,,Resilience,2,resilience4j,
+Configurer RateLimiter (5 req/s) dans product-service.yml,Story,High,,Resilience,1,resilience4j,
+Configurer CircuitBreaker et méthode Fallback,Story,High,,Resilience,3,resilience4j,
+Gérer les 5 types de défaillances (disponibilité latence réponse réseau dépendance),Story,High,,Resilience,5,resilience4j,ResilienceDemoController
+Intégrer Zipkin/Sleuth (traçabilité),Story,Medium,,Resilience,2,zipkin,
+Exposer les métriques Micrometer + scrape Prometheus,Story,Medium,,Resilience,2,prometheus,
+Dashboard Grafana (HTTP JVM Resilience4j),Story,Medium,,Resilience,3,grafana,
+Configurer Axon + Axon Server (Docker) + MySQL,Story,High,,CQRS,3,axon,
+Modéliser commandes événements et aggregate des règlements,Story,High,,CQRS,5,axon,
+Implémenter le projecteur avec @QueryHandler,Story,High,,CQRS,3,axon,
+Exposer les API REST commandes et requêtes,Story,High,,CQRS,2,axon,
+Tester et valider le flux CQRS (fixture Axon + scénario),Story,High,,CQRS,3,axon,
+Frontend (SPA + nginx),Story,Medium,,Excellence,5,frontend,
+Qualité : JaCoCo + SonarQube + quality gate,Story,Medium,,Excellence,3,sonar,
+Pipeline CI GitHub Actions + images Docker,Story,Medium,,Excellence,3,ci,
+Collection Postman + documentation + démo finale,Task,High,,Excellence,3,docs,

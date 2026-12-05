@@ -1,0 +1,82 @@
+server:
+  port: 8080
+
+gateway:
+  security:
+    admin-password: ${GATEWAY_ADMIN_PASSWORD:admin123}
+    user-password: ${GATEWAY_USER_PASSWORD:user123}
+
+spring:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      routes:
+        # ---------------- API métier (routage dynamique lb:// via Eureka) ----------------
+        - id: stock-service
+          uri: lb://stock-service
+          predicates:
+            - Path=/stocks/**
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/products/**,/categories/**
+        - id: supplier-service
+          uri: lb://supplier-service
+          predicates:
+            - Path=/suppliers/**,/sectors/**
+        - id: invoice-service
+          uri: lb://invoice-service
+          predicates:
+            - Path=/invoices/**,/operators/**
+        - id: payment-service
+          uri: lb://payment-service
+          predicates:
+            - Path=/payments/**
+        # ---------------- Documentation OpenAPI de chaque service (Swagger UI agrégé) ----------------
+        - id: stock-docs
+          uri: lb://stock-service
+          predicates:
+            - Path=/stock-service/v3/api-docs
+          filters:
+            - RewritePath=/stock-service/(?<segment>.*), /$\{segment}
+        - id: product-docs
+          uri: lb://product-service
+          predicates:
+            - Path=/product-service/v3/api-docs
+          filters:
+            - RewritePath=/product-service/(?<segment>.*), /$\{segment}
+        - id: supplier-docs
+          uri: lb://supplier-service
+          predicates:
+            - Path=/supplier-service/v3/api-docs
+          filters:
+            - RewritePath=/supplier-service/(?<segment>.*), /$\{segment}
+        - id: invoice-docs
+          uri: lb://invoice-service
+          predicates:
+            - Path=/invoice-service/v3/api-docs
+          filters:
+            - RewritePath=/invoice-service/(?<segment>.*), /$\{segment}
+        - id: payment-docs
+          uri: lb://payment-service
+          predicates:
+            - Path=/payment-service/v3/api-docs
+          filters:
+            - RewritePath=/payment-service/(?<segment>.*), /$\{segment}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: stock-service
+        url: /stock-service/v3/api-docs
+      - name: product-service
+        url: /product-service/v3/api-docs
+      - name: supplier-service
+        url: /supplier-service/v3/api-docs
+      - name: invoice-service
+        url: /invoice-service/v3/api-docs
+      - name: payment-service
+        url: /payment-service/v3/api-docs

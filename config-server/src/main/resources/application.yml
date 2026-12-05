@@ -1,0 +1,24 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Dépôt de configuration "embarqué" : src/main/resources/config
+          search-locations: classpath:/config
+        # --- Alternative : dépôt Git dédié (décommenter, retirer le profil native) ---
+        # git:
+        #   uri: https://github.com/<votre-compte>/achat-config-repo
+        #   default-label: main
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

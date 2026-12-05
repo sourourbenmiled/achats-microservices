@@ -1,0 +1,42 @@
+# Prometheus -> scrape des endpoints Micrometer /actuator/prometheus (microservices dans Docker).
+# dns_sd_configs : découvre TOUTES les instances d'un service (utile avec `--scale stock-service=2`).
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:8080"]
+
+  - job_name: discovery-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["discovery-server:8761"]
+
+  - job_name: stock-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: ["stock-service"]
+        type: A
+        port: 8081
+
+  - job_name: product-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["product-service:8082"]
+
+  - job_name: supplier-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["supplier-service:8083"]
+
+  - job_name: invoice-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["invoice-service:8084"]
+
+  - job_name: payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payment-service:8085"]

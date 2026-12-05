@@ -1,0 +1,176 @@
+# ============================================================================
+#  docker compose up -d                       -> infrastructure seule (MySQL, Axon Server, Zipkin,
+#                                                Prometheus, Grafana, SonarQube) ; les services Spring
+#                                                se lancent depuis l'IDE / mvn spring-boot:run
+#  docker compose --profile apps up -d --build -> TOUT (infrastructure + microservices + frontend)
+#  Prometheus : PROM_CONFIG=./monitoring/prometheus-local.yml docker compose up -d   (services lancés hors Docker)
+# ============================================================================
+x-app: &app
+  profiles: ["apps"]
+  restart: unless-stopped
+  environment: &app-env
+    CONFIG_SERVER_URL: http://config-server:8888
+    EUREKA_URL: http://discovery-server:8761/eureka
+    ZIPKIN_URL: http://zipkin:9411
+    MYSQL_HOST: mysql
+    MYSQL_PASSWORD: root
+    AXON_SERVER: axon-server:8124
+
+services:
+  # ------------------------------------------------------------------ infrastructure
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  axon-server:
+    image: axoniq/axonserver:4.6.11
+    container_name: axon-server
+    ports:
+      - "8024:8024"   # console web
+      - "8124:8124"   # gRPC (clients Axon)
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ${PROM_CONFIG:-./monitoring/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  sonarqube:
+    image: sonarqube:10.4.1-community
+    container_name: sonarqube
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+
+  # ------------------------------------------------------------------ Spring Cloud (profil "apps")
+  config-server:
+    <<: *app
+    build: { context: ., args: { MODULE: config-server } }
+    container_name: config-server
+    ports: ["8888:8888"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  discovery-server:
+    <<: *app
+    build: { context: ., args: { MODULE: discovery-server } }
+    container_name: discovery-server
+    environment:
+      EUREKA_HOSTNAME: discovery-server
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  api-gateway:
+    <<: *app
+    build: { context: ., args: { MODULE: api-gateway } }
+    container_name: api-gateway
+    ports: ["8080:8080"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+
+  stock-service:
+    <<: *app
+    build: { context: ., args: { MODULE: stock-service } }
+    ports: ["8081"]            # port aléatoire côté hôte => permet `--scale stock-service=2`
+    depends_on: &biz-deps
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+
+  product-service:
+    <<: *app
+    build: { context: ., args: { MODULE: product-service } }
+    container_name: product-service
+    ports: ["8082:8082"]
+    depends_on: *biz-deps
+
+  supplier-service:
+    <<: *app
+    build: { context: ., args: { MODULE: supplier-service } }
+    container_name: supplier-service
+    ports: ["8083:8083"]
+    depends_on: *biz-deps
+
+  invoice-service:
+    <<: *app
+    build: { context: ., args: { MODULE: invoice-service } }
+    container_name: invoice-service
+    ports: ["8084:8084"]
+    depends_on: *biz-deps
+
+  payment-service:
+    <<: *app
+    build: { context: ., args: { MODULE: payment-service } }
+    container_name: payment-service
+    ports: ["8085:8085"]
+    depends_on:
+      <<: *biz-deps
+      axon-server: { condition: service_started }
+
+  frontend:
+    profiles: ["apps"]
+    build: ./frontend
+    container_name: frontend
+    ports: ["8088:80"]
+    depends_on:
+      - api-gateway
+
+volumes:
+  mysql-data:
+  axon-data:
+  axon-events:
+  grafana-data:
+  sonar-data:
+  sonar-extensions:

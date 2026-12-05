@@ -1,0 +1,89 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/product_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    hikari:
+      connection-timeout: 3000      # base inaccessible => échec rapide (défaillance de dépendance externe)
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+# URL volontairement fausse : sert à simuler une "erreur réseau" (URL mal configurée entre microservices)
+clients:
+  stock-bad-url: ${STOCK_BAD_URL:http://stock-servic3-typo:8081}
+
+# ----------------------------------------------------------------------------
+#  Feign : délais. readTimeout = 5 s  => une réponse plus lente est une
+#  "défaillance de temps de réponse".
+# ----------------------------------------------------------------------------
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 2000
+        readTimeout: 5000
+        loggerLevel: basic
+
+# ----------------------------------------------------------------------------
+#  Resilience4j (Retry, RateLimiter, CircuitBreaker)
+#  Ordre d'exécution des annotations : Retry( CircuitBreaker( RateLimiter( appel ) ) )
+# ----------------------------------------------------------------------------
+resilience4j:
+  retry:
+    configs:
+      default:
+        maxAttempts: 3              # réessayer jusqu'à 3 fois
+        waitDuration: 500ms         # pause de 500 ms entre deux tentatives
+        ignoreExceptions:           # une 404 est une réponse métier ; inutile de réessayer si le circuit est ouvert ou le quota atteint
+          - feign.FeignException$NotFound
+          - tn.esprit.achat.product.exception.ResourceNotFoundException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+    instances:
+      stockService:
+        baseConfig: default
+      externalDatabase:
+        baseConfig: default
+
+  ratelimiter:
+    configs:
+      default:
+        limitForPeriod: 5           # 5 requêtes ...
+        limitRefreshPeriod: 1s      # ... par seconde
+        timeoutDuration: 0          # pas d'attente : rejet immédiat -> fallback
+        registerHealthIndicator: true
+    instances:
+      stockService:
+        baseConfig: default
+      externalDatabase:
+        baseConfig: default
+
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5               # 5 appels minimum avant de calculer le taux d'échec
+        failureRateThreshold: 50              # >= 50 % d'échecs => circuit OUVERT
+        slowCallDurationThreshold: 5s         # un appel > 5 s est "lent"
+        slowCallRateThreshold: 100
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+          - tn.esprit.achat.product.exception.ResourceNotFoundException
+    instances:
+      stockService:
+        baseConfig: default
+      externalDatabase:
+        baseConfig: default

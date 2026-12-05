@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuse les commits sans clé JIRA : "type(ACH-12): message"
+# Installation : git config core.hooksPath scripts/git-hooks
+msg_file="$1"
+first_line=$(head -n1 "$msg_file")
+if echo "$first_line" | grep -qE '^Merge '; then exit 0; fi
+if ! echo "$first_line" | grep -qE '^(feat|fix|docs|style|refactor|test|chore|ci|build|perf)\(ACH-[0-9]+\): .{5,}'; then
+  echo "Message invalide : '$first_line'"
+  echo "Format attendu : <type>(ACH-<n>): <description>   ex. feat(ACH-14): ajouter le circuit breaker du product-service"
+  exit 1
+fi

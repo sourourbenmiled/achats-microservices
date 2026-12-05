@@ -1,0 +1,45 @@
+name: CI - Build, Tests, SonarQube
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "release/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # nécessaire à SonarQube (blame / nouveau code)
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+
+      - name: Build + tests unitaires + couverture JaCoCo
+        run: mvn -B clean verify
+
+      - name: Analyse SonarQube (si secrets configurés)
+        if: env.SONAR_TOKEN != ''
+        run: >
+          mvn -B sonar:sonar
+          -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }}
+          -Dsonar.token=$SONAR_TOKEN
+
+  docker:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [config-server, discovery-server, api-gateway, stock-service, product-service, supplier-service, invoice-service, payment-service]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image ${{ matrix.module }}
+        run: docker build --build-arg MODULE=${{ matrix.module }} -t achat/${{ matrix.module }}:${{ github.sha }} .

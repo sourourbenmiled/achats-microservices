@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    # Config Server : la configuration complète de ce service est dans config-server/src/main/resources/config/payment-service.yml
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
